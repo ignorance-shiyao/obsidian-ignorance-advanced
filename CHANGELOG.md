@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The plugin's description in the community list no longer calls it a companion to the Ignorance theme: it works with any theme.
+
 ## 1.0.25
 
 Palette and light / dark menu is also a ribbon icon and command on desktop, so it stays reachable when the vault-profile buttons are not shown.
