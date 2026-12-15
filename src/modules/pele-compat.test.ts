@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detachFromHostRender, keepUnclamped, pinToViewBox } from "./pele-compat";
+import { detachFromHostRender, keepUnclamped, pinToViewBox, settleStep } from "./pele-compat";
 
 // Obsidian 1.13 draws diagrams with Pele: `max-width: 100%; height: auto` inline on the SVG, and
 // `node-insert-event` on the container, which makes Obsidian render it again wherever it is inserted.
@@ -96,5 +96,26 @@ describe("Pele 渲染的图表", () => {
     expect(clone.classList.contains("ibp-placed")).toBe(true);
     expect(clone.style.get("position")).toBe("");
     expect(clone.style.get("top")).toBe("201px");
+  });
+});
+
+describe("分页等待图表适配", () => {
+  const svg = (connected: boolean) => ({ isConnected: connected });
+  it("还在增强或适配中的图表继续等待", () => {
+    expect(settleStep({ enhancing: true })).toBe("wait");
+    expect(settleStep({ state: { svg: svg(true), fitted: false } })).toBe("wait");
+    expect(settleStep({ state: { svg: svg(true), fitted: true }, queued: true })).toBe("wait");
+  });
+  it("已适配、已拆除或没有状态的图表不再等待", () => {
+    expect(settleStep({ state: { svg: svg(true), fitted: true } })).toBe("done");
+    expect(settleStep({ state: { svg: svg(true), fitted: false, disposed: true } })).toBe("done");
+    expect(settleStep({})).toBe("done");
+  });
+  it("Obsidian 在隔离排版区重绘后，换上新 SVG 的图表重新增强，而不是永远等待", () => {
+    expect(settleStep({ state: { svg: svg(false), fitted: false }, freshSvg: true })).toBe("reenhance");
+    expect(settleStep({ state: { svg: svg(false), fitted: false }, freshSvg: false })).toBe("drop");
+  });
+  it("随宽度重绘的图表（如时间线）再次被重绘时不再增强，分页不会无限循环", () => {
+    expect(settleStep({ state: { svg: svg(false), fitted: false }, freshSvg: true, reenhanced: 1 })).toBe("drop");
   });
 });

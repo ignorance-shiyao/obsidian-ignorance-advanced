@@ -29,3 +29,21 @@ export function detachFromHostRender(clone: HTMLElement) {
   for (const node of [clone, ...clone.querySelectorAll<HTMLElement>(".node-insert-event")]) node.classList.remove("node-insert-event");
   clone.style.removeProperty("position");
 }
+
+/** What paging does with one diagram while it waits for every fit. Pele can draw some diagrams (kanban, treemap,
+    wardley, event modeling) a second time after they were enhanced; in the isolated staging no observer sees it,
+    so the old state holds a detached SVG that never fits and paging would wait on it forever. Diagrams that
+    lay out to their width (timeline) are drawn again by every enhancement, so only one re-enhance is tried. */
+export function settleStep(diagram: {
+  enhancing?: boolean;
+  state?: { svg: { isConnected: boolean }; fitted?: boolean; disposed?: boolean };
+  queued?: boolean;
+  freshSvg?: boolean;
+  reenhanced?: number;
+}): "wait" | "done" | "reenhance" | "drop" {
+  if (diagram.enhancing) return "wait";
+  const state = diagram.state;
+  if (!state || state.disposed) return "done";
+  if (!state.svg.isConnected) return diagram.freshSvg && !diagram.reenhanced ? "reenhance" : "drop";
+  return !state.fitted || diagram.queued ? "wait" : "done";
+}

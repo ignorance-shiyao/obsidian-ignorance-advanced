@@ -7,7 +7,7 @@ import { measureDiagramFont } from "../modules/diagram-readable-scale.js";
 import { clearPaint,diagramLabel,measureDrawnSize,measureRenderedContent,paintDiagram,t } from "../modules/mermaid-core.js";
 import { UI_ICONS,setIcon } from "../modules/ui-icons.js";
 import type { DiagramState, IgnorancePlugin, RetightenJob } from "../plugin-types.js";
-import { keepUnclamped, pinToViewBox } from "../modules/pele-compat";
+import { keepUnclamped, pinToViewBox, settleStep } from "../modules/pele-compat";
 
 // A queued refit job, with the fit scale measured for it along the way.
 interface RefitJob extends RetightenJob { fit?: number }
@@ -454,13 +454,25 @@ export function flushRetighten(plugin: IgnorancePlugin) {
 }
 
 export async function settleDiagramFits(plugin: IgnorancePlugin, root: HTMLElement, signal?: AbortSignal) {
+  const reenhanced = new WeakMap<HTMLElement, number>();
   while (root.isConnected) {
     signal?.throwIfAborted();
-    const pending = [...root.querySelectorAll<HTMLElement>(".mermaid")].some(container => {
-      if (plugin.diagramEnhancements?.has(container)) return true;
-      const state = plugin.diagramStates.get(container);
-      return state && !state.disposed && (!state.fitted || plugin.retightenQueue?.has(container));
-    });
+    let pending = false;
+    for (const container of root.querySelectorAll<HTMLElement>(".mermaid")) {
+      const step = settleStep({
+        enhancing: plugin.diagramEnhancements?.has(container),
+        state: plugin.diagramStates.get(container),
+        queued: plugin.retightenQueue?.has(container),
+        freshSvg: Boolean(container.querySelector(":scope > svg")),
+        reenhanced: reenhanced.get(container)
+      });
+      if (step === "reenhance") {
+        reenhanced.set(container, (reenhanced.get(container) ?? 0) + 1);
+        plugin.enhanceDiagrams([container]);
+      }
+      if (step === "drop") plugin.disposeDiagram(container);
+      if (step === "wait" || step === "reenhance") pending = true;
+    }
     if (!pending) return;
     await new Promise<void>(resolve => { window.requestAnimationFrame(() => resolve()); });
   }
