@@ -84,6 +84,9 @@ if (!process.argv.includes("--no-lint")) {
 const sheets = ["tokens.css", "styles.css", "theme-features.css", "kb.css", "reveal.css"];
 const important = sheets.flatMap(f => read(f).split("\n").map((line, i) => [f, i + 1, line]).filter(([, , line]) => line.includes("!important")).map(([f, no]) => `${f}:${no}`));
 check(important.length === 0, "no !important in stylesheets", important.slice(0, 6).join(", "));
+// Obsidian 1.13 sets the diagram zoom control's display inline, so the card hides it by visibility instead.
+const peleZoom = /\.ibm-mermaid-enhanced\s*>\s*\.pele-zoom[^{]*\{([^}]*)\}/.exec(read("styles.css"))?.[1] || "";
+check(/visibility:\s*hidden/.test(peleZoom) && /pointer-events:\s*none/.test(peleZoom), "diagram cards hide Obsidian's own zoom buttons");
 const repeated = [];
 for (const sheet of sheets) {
   for (const [, body] of read(sheet).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\{([^{}]*)\}/g)) {
