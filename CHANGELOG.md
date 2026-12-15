@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.26
+
 Paged reading no longer stops after the first page in notes with kanban, treemap, wardley, event modeling or timeline diagrams: Obsidian 1.13 draws these a second time after the plugin wraps them, and paging waited for the first drawing forever. A diagram that keeps being redrawn appears on its page without the card frame.
 
 The plugin's description in the community list no longer calls it a companion to the Ignorance theme: it works with any theme.
