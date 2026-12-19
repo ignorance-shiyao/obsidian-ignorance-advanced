@@ -238,11 +238,23 @@ export async function onload(plugin: IgnorancePlugin) {
   });
 
   plugin.registerMarkdownPostProcessor((element, context) => {
-    if (element.querySelector("pre > code")) plugin.rememberSource(element, context);
-    plugin.enhanceCodeBlocks(element, context);
-    plugin.enhanceTables(element, context);
-    window.requestAnimationFrame(() => { plugin.enhanceCodeBlocks(element, context); plugin.enhanceAll(element); });
-    window.setTimeout(() => { plugin.enhanceCodeBlocks(element, context); plugin.enhanceAll(element); }, 250);
+    const hasCode = Boolean(element.querySelector("pre > code"));
+    if (hasCode) {
+      plugin.rememberSource(element, context);
+      plugin.enhanceCodeBlocks(element, context);
+    }
+    if (element.matches?.("table") || element.querySelector("table")) plugin.enhanceTables(element, context);
+    const hasDiagram = Boolean(element.matches?.(".mermaid") || element.querySelector(".mermaid"));
+    if (hasCode || hasDiagram) {
+      window.requestAnimationFrame(() => {
+        if (hasCode) plugin.enhanceCodeBlocks(element, context);
+        plugin.enhanceAll(element);
+      });
+      window.setTimeout(() => {
+        if (hasCode) plugin.enhanceCodeBlocks(element, context);
+        plugin.enhanceAll(element);
+      }, 250);
+    }
   });
 
   plugin.observer = new MutationObserver(mutations => {

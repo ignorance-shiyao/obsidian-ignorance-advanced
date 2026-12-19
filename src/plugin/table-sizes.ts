@@ -103,7 +103,7 @@ export function attachTable(plugin: IgnorancePlugin, table: HTMLTableElement, pa
     cols: hold ? hold.map((width: number, index: number) => sizes.cols[index] || width) : sizes.cols,
     rows: sizes.rows,
     columnCount: headerCells(table).length
-  }, rowSelectors(table));
+  }, sizes.rows?.some(Boolean) ? rowSelectors(table) : []);
   publish();
 
   const widget = table.closest<TableWidget>(".cm-table-widget");

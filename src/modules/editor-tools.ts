@@ -130,10 +130,12 @@ function tableKey(path: string, ordinal: number) {
 
 /* nth-child selectors for each row, so a row rule survives a DOM rebuild. */
 function rowSelectors(table: HTMLElement) {
+  const counts = new Map<HTMLElement, number>();
   return tableRows(table).map(row => {
     const parent = row.parentElement;
     const section = parent.tagName.toLowerCase();
-    const index = [...parent.children].indexOf(row) + 1;
+    const index = (counts.get(parent) ?? 0) + 1;
+    counts.set(parent, index);
     return section === "table" ? `tr:nth-child(${index})` : `${section} > tr:nth-child(${index})`;
   });
 }
