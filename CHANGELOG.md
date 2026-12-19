@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Width-adaptive diagrams (wardley, timeline, xychart, kanban, treemap) now keep their card frame in paged reading: staged containers are detached from Obsidian's resize observer before enhancement so they are no longer redrawn and stripped mid-pagination.
+
 ## 1.0.26
 
 Paged reading no longer stops after the first page in notes with kanban, treemap, wardley, event modeling or timeline diagrams: Obsidian 1.13 draws these a second time after the plugin wraps them, and paging waited for the first drawing forever. A diagram that keeps being redrawn appears on its page without the card frame.

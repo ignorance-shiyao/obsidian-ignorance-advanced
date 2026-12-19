@@ -7,7 +7,7 @@ import { measureDiagramFont } from "../modules/diagram-readable-scale.js";
 import { clearPaint,diagramLabel,measureDrawnSize,measureRenderedContent,paintDiagram,t } from "../modules/mermaid-core.js";
 import { UI_ICONS,setIcon } from "../modules/ui-icons.js";
 import type { DiagramState, IgnorancePlugin, RetightenJob } from "../plugin-types.js";
-import { keepUnclamped, pinToViewBox, settleStep } from "../modules/pele-compat";
+import { freezeStagedDiagram, keepUnclamped, pinToViewBox, settleStep } from "../modules/pele-compat";
 
 // A queued refit job, with the fit scale measured for it along the way.
 interface RefitJob extends RetightenJob { fit?: number }
@@ -75,6 +75,8 @@ export function enhanceDiagram(plugin: IgnorancePlugin, container: HTMLElement) 
     container.querySelector(":scope > .ibm-mermaid-canvas")?.remove();
   }
 
+  if (!container.querySelector<SVGSVGElement>(":scope > svg")) return;
+  if (container.closest?.(".ibp-staging")) container = freezeStagedDiagram(container);
   const svg = container.querySelector<SVGSVGElement>(":scope > svg");
   if (!svg) return;
 

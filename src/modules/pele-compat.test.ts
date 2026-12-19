@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detachFromHostRender, keepUnclamped, pinToViewBox, settleStep } from "./pele-compat";
+import { detachFromHostRender, freezeStagedDiagram, keepUnclamped, pinToViewBox, settleStep } from "./pele-compat";
 
 // Obsidian 1.13 draws diagrams with Pele: `max-width: 100%; height: auto` inline on the SVG, and
 // `node-insert-event` on the container, which makes Obsidian render it again wherever it is inserted.
@@ -117,5 +117,45 @@ describe("分页等待图表适配", () => {
   });
   it("随宽度重绘的图表（如时间线）再次被重绘时不再增强，分页不会无限循环", () => {
     expect(settleStep({ state: { svg: svg(false), fitted: false }, freshSvg: true, reenhanced: 1 })).toBe("drop");
+  });
+
+  it("隔离排版区内的图表在增强前克隆替换原节点，脱离 Pele 的 ResizeObserver 且幂等", () => {
+    let connected = true;
+    let replacedWith: FakeElement | null = null;
+    const makeNode = (classes: string[], style: Record<string, string> = {}) => {
+      const el = new FakeElement(classes, style) as FakeElement & {
+        dataset: Record<string, string>;
+        isConnected: boolean;
+        cloneNode: (deep?: boolean) => FakeElement;
+        replaceWith: (next: FakeElement) => void;
+      };
+      el.dataset = {};
+      Object.defineProperty(el, "isConnected", { get: () => connected });
+      el.cloneNode = () => {
+        const copy = makeNode([...classes], { position: el.style.get("position") });
+        copy.children.push(...el.children.map(child => makeNode(child.classList.contains("node-insert-event") ? ["node-insert-event"] : [])));
+        return copy;
+      };
+      el.replaceWith = (next: FakeElement) => {
+        connected = false;
+        replacedWith = next;
+      };
+      return el;
+    };
+
+    const original = makeNode(["mermaid", "node-insert-event"], { position: "relative" });
+    original.children.push(makeNode(["node-insert-event"]));
+
+    const frozen = freezeStagedDiagram(original as unknown as HTMLElement) as unknown as FakeElement & { dataset: Record<string, string> };
+    expect(frozen).not.toBe(original);
+    expect(replacedWith).toBe(frozen);
+    expect(original.isConnected).toBe(false);
+    expect(frozen.classList.contains("node-insert-event")).toBe(false);
+    expect(frozen.children[0].classList.contains("node-insert-event")).toBe(false);
+    expect(frozen.style.get("position")).toBe("");
+    expect(frozen.dataset.ibPeleFrozen).toBe("1");
+
+    // 再次调用应直接返回原节点，不再重复替换
+    expect(freezeStagedDiagram(frozen as unknown as HTMLElement)).toBe(frozen);
   });
 });

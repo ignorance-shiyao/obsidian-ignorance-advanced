@@ -30,6 +30,19 @@ export function detachFromHostRender(clone: HTMLElement) {
   clone.style.removeProperty("position");
 }
 
+/** In isolated paging staging, Pele keeps a ResizeObserver on the original `.mermaid` element; wrapping it
+    in a card changes its content width and first child, which makes width-adaptive diagrams (wardley,
+    timeline, xychart, kanban) call `replaceChildren(newSvg)` and wipe the card frame. Replacing the staged
+    element with a detached clone disconnects the original node so Pele's observer immediately becomes a no-op. */
+export function freezeStagedDiagram(container: HTMLElement): HTMLElement {
+  if (container.dataset?.ibPeleFrozen) return container;
+  const clone = container.cloneNode(true) as HTMLElement;
+  detachFromHostRender(clone);
+  if (clone.dataset) clone.dataset.ibPeleFrozen = "1";
+  container.replaceWith(clone);
+  return clone;
+}
+
 /** What paging does with one diagram while it waits for every fit. Pele can draw some diagrams (kanban, treemap,
     wardley, event modeling) a second time after they were enhanced; in the isolated staging no observer sees it,
     so the old state holds a detached SVG that never fits and paging would wait on it forever. Diagrams that
