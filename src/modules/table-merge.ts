@@ -18,6 +18,15 @@ export interface MergePlan { row: number; col: number; colspan: number; rowspan:
 /** Work out which cells absorb their `<` / `^` neighbours. Returns the surviving cells that span more than one slot,
  *  and the grid positions that disappear. */
 export function planMerges(grid: string[][]) {
+  let hasMarker = false;
+  outer: for (let r = 0; r < grid.length; r++) {
+    const cells = grid[r];
+    for (let c = 0; c < cells.length; c++) {
+      const mark = cells[c].trim();
+      if (mark === "<" || mark === "==" || mark === "^" || mark === ":") { hasMarker = true; break outer; }
+    }
+  }
+  if (!hasMarker) return { merges: [] as MergePlan[], removed: new Set<string>() };
   const owner: Array<Array<[number, number]>> = grid.map((cells, row) => cells.map((_, col) => [row, col] as [number, number]));
   const reach = new Map<string, { row: number; col: number }>();
   const key = (row: number, col: number) => `${row},${col}`;
@@ -90,18 +99,10 @@ export function enhanceTable(table: HTMLTableElement) {
   }
   markGaps(table, grid);
   enhanceColumns(table);
-  enhanceNumbers(table);
+  enhanceCells(table);
   enhanceGroups(table);
   // A long table scrolls inside its own frame so the header row can stay put (see .ib-table-tall in the styles).
   if (rows.length > 16) table.closest(".el-table")?.classList.add("ib-table-tall");
-  for (const cell of table.querySelectorAll("td")) {
-    const match = CHECK.exec((cell.textContent || "").trim());
-    if (!match || cell.children.length > 1) continue;
-    const checked = match[1] !== " ";
-    cell.empty();
-    cell.createSpan({ cls: `ib-table-check${checked ? " is-checked" : ""}`, text: checked ? "☑" : "☐" })
-      .setAttribute("aria-label", checked ? tr("已完成") : tr("未完成"));
-  }
 }
 
 /** Thousands separators for plain integers of five or more digits (so years stay as they are); decimals are kept. */
@@ -202,27 +203,43 @@ function markGaps(table: HTMLTableElement, grid: string[][]) {
   for (const col of cols) all.forEach(row => { if (row.cells.length === grid[0].length) row.cells[col]?.classList.add("ib-col-gap"); });
 }
 
-function enhanceNumbers(table: HTMLTableElement) {
-  for (const cell of table.querySelectorAll<HTMLTableCellElement>("td")) {
-    const align = cell.style.textAlign || cell.getAttribute("align");
-    if (align !== "right" || cell.children.length) continue;
-    const text = cell.textContent || "";
-    const parts = numberParts(text);
-    if (parts?.sign) cell.classList.add(`ib-cell-${parts.sign}`);
-    if (parts?.currency) {
-      cell.empty();
-      cell.createSpan({ cls: "ib-cell-currency", text: parts.currency });
-      const amount = text.trim().slice(parts.currency.length).trim();
-      cell.appendText(formatNumberCell(amount) || amount);
-      cell.classList.add("ib-cell-number");
-      continue;
-    }
-    const formatted = formatNumberCell(text);
-    if (formatted) { cell.textContent = formatted; cell.classList.add("ib-cell-number"); continue; }
-    const percent = percentValue(text);
-    if (percent !== null) {
-      cell.classList.add("ib-cell-percent");
-      cell.style.setProperty("--ib-percent", `${percent}%`);
+function enhanceCells(table: HTMLTableElement) {
+  for (const body of table.tBodies) {
+    for (const row of body.rows) {
+      for (const cell of row.cells) {
+        if (cell.tagName !== "TD") continue;
+        const childCount = cell.children.length;
+        const text = cell.textContent || "";
+        if (childCount === 0 && (cell.style.textAlign === "right" || cell.getAttribute("align") === "right")) {
+          const parts = numberParts(text);
+          if (parts?.sign) cell.classList.add(`ib-cell-${parts.sign}`);
+          if (parts?.currency) {
+            cell.empty();
+            cell.createSpan({ cls: "ib-cell-currency", text: parts.currency });
+            const amount = text.trim().slice(parts.currency.length).trim();
+            cell.appendText(formatNumberCell(amount) || amount);
+            cell.classList.add("ib-cell-number");
+            continue;
+          }
+          const formatted = formatNumberCell(text);
+          if (formatted) { cell.textContent = formatted; cell.classList.add("ib-cell-number"); continue; }
+          const percent = percentValue(text);
+          if (percent !== null) {
+            cell.classList.add("ib-cell-percent");
+            cell.style.setProperty("--ib-percent", `${percent}%`);
+            continue;
+          }
+        }
+        if (childCount <= 1 && text.length <= 5) {
+          const match = CHECK.exec(text.trim());
+          if (match) {
+            const checked = match[1] !== " ";
+            cell.empty();
+            cell.createSpan({ cls: `ib-table-check${checked ? " is-checked" : ""}`, text: checked ? "☑" : "☐" })
+              .setAttribute("aria-label", checked ? tr("已完成") : tr("未完成"));
+          }
+        }
+      }
     }
   }
 }
